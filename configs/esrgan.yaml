@@ -1,0 +1,82 @@
+# ESRGAN Model Configuration
+# Paper: "ESRGAN: Enhanced Super-Resolution Generative Adversarial Networks"
+
+# Inherit base configuration
+base: "base_config.yaml"
+
+# Model-specific settings
+model:
+  name: "ESRGAN"
+  scale_factor: 4  # Upscaling factor (2, 4, or 8)
+  
+  # Generator (RRDB-based) architecture
+  generator:
+    num_channels: 3
+    num_features: 64  # Number of base feature channels
+    num_blocks: 23    # Number of RRDB blocks
+    num_grow_channels: 32  # Growth rate in dense blocks
+    
+  # Discriminator architecture
+  discriminator:
+    num_channels: 3
+    num_features: 64
+    num_layers: 5
+    use_spectral_norm: false
+
+# Loss function (combination of losses)
+loss:
+  # Perceptual loss
+  perceptual:
+    weight: 1.0
+    type: "VGG"  # VGG-based perceptual loss
+    layers: ["conv5_4"]  # VGG layers to use
+    use_before_activation: true
+    
+  # Adversarial loss
+  adversarial:
+    weight: 0.005
+    type: "RaGAN"  # Relativistic average GAN
+    
+  # L1 loss
+  l1:
+    weight: 0.01
+    
+# Training settings (override base)
+training:
+  epochs: 400
+  
+  # Generator training
+  generator_lr: 1.0e-4
+  
+  # Discriminator training
+  discriminator_lr: 1.0e-4
+  
+  # Training schedule
+  pretrain_epochs: 50  # Pretrain generator with pixel loss only
+  
+  lr_scheduler: "CosineAnnealingLR"
+  lr_min: 1.0e-7
+  
+  batch_size: 8  # Smaller batch size due to memory requirements
+  
+  # Update frequencies
+  discriminator_update_freq: 1
+  generator_update_freq: 1
+  
+# Data settings (override base)
+data:
+  hr_size: 128  # High-resolution patch size
+  batch_size: 8
+  
+# Preprocessing
+preprocessing:
+  input_mode: "LR"  # Direct low-resolution input
+  color_space: "RGB"
+  normalize: true
+  mean: [0.5, 0.5, 0.5]
+  std: [0.5, 0.5, 0.5]
+
+# Network interpolation (for better visual quality)
+network_interpolation:
+  enabled: false
+  alpha: 0.8  # Interpolation weight (PSNR-oriented: 0.0, GAN: 1.0)

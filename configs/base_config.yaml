@@ -1,0 +1,61 @@
+# Base configuration for Super-Resolution models
+
+# Data settings
+data:
+  train_dir: "data/train"
+  val_dir: "data/val"
+  test_dir: "data/test"
+  hr_size: 128  # High-resolution patch size for training
+  batch_size: 16
+  num_workers: 4
+  pin_memory: true
+
+# Degradation settings
+degradation:
+  blur:
+    enabled: true
+    kernel_size: 7
+    sigma: 1.5
+  noise:
+    enabled: true
+    sigma: 10  # Gaussian noise standard deviation
+  compression:
+    enabled: false
+    quality: 75  # JPEG compression quality (1-100)
+
+# Training settings
+training:
+  epochs: 100
+  lr: 1.0e-4
+  lr_scheduler: "MultiStepLR"
+  lr_decay_steps: [50, 75]
+  lr_decay_gamma: 0.5
+  weight_decay: 0.0
+  grad_clip: 0.0  # 0.0 means no gradient clipping
+  
+  # Checkpointing
+  save_freq: 10  # Save checkpoint every N epochs
+  val_freq: 5    # Validate every N epochs
+  
+  # Mixed precision training
+  use_amp: false
+  
+  # Logging
+  log_freq: 100  # Log every N iterations
+  use_tensorboard: true
+  use_wandb: false
+
+# Evaluation settings
+evaluation:
+  metrics: ["psnr", "ssim", "lpips"]
+  save_images: true
+  save_freq: 10  # Save sample images every N batches during validation
+
+# Device settings
+device:
+  gpu_ids: [0]  # GPU IDs to use
+  use_cuda: true
+
+# Reproducibility
+seed: 42
+deterministic: false  # Set to true for reproducible results (may affect performance)

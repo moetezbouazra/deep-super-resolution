@@ -1,0 +1,88 @@
+# SwinIR Model Configuration
+# Paper: "SwinIR: Image Restoration Using Swin Transformer"
+
+# Inherit base configuration
+base: "base_config.yaml"
+
+# Model-specific settings
+model:
+  name: "SwinIR"
+  scale_factor: 4  # Upscaling factor (2, 4, or 8)
+  task: "classical_sr"  # Task type: classical_sr, lightweight_sr, real_sr
+  
+  # SwinIR architecture parameters
+  architecture:
+    img_size: 64  # Input image size for training
+    patch_size: 1  # Patch size for patch embedding
+    in_channels: 3
+    embed_dim: 180  # Embedding dimension
+    depths: [6, 6, 6, 6, 6, 6]  # Number of Swin Transformer blocks in each stage
+    num_heads: [6, 6, 6, 6, 6, 6]  # Number of attention heads in each stage
+    window_size: 8  # Window size for Swin Transformer
+    mlp_ratio: 2.0  # MLP hidden dimension ratio
+    qkv_bias: true
+    qk_scale: null
+    drop_rate: 0.0
+    attn_drop_rate: 0.0
+    drop_path_rate: 0.1  # Stochastic depth rate
+    
+    # Upsampling module
+    upsampler: "pixelshuffle"  # Options: pixelshuffle, pixelshuffledirect, nearest+conv
+    
+    # Feature extraction
+    resi_connection: "1conv"  # Residual connection: 1conv or 3conv
+
+# Loss function
+loss:
+  type: "L1"  # L1 (MAE) loss, commonly used for SwinIR
+  
+  # Optional: Perceptual loss
+  perceptual:
+    enabled: false
+    weight: 0.0
+    type: "VGG"
+    layers: ["conv5_4"]
+
+# Training settings (override base)
+training:
+  epochs: 500
+  lr: 2.0e-4
+  lr_scheduler: "CosineAnnealingRestartLR"
+  
+  # Cosine annealing with restarts
+  lr_restart_period: [250, 250, 250, 250]
+  lr_restart_weights: [1, 1, 1, 1]
+  lr_min: 1.0e-7
+  
+  batch_size: 8
+  
+  # Optimizer
+  optimizer: "Adam"
+  beta1: 0.9
+  beta2: 0.99
+  
+  # EMA (Exponential Moving Average)
+  use_ema: true
+  ema_decay: 0.999
+  
+# Data settings (override base)
+data:
+  hr_size: 128
+  batch_size: 8
+  
+  # Data augmentation
+  augmentation:
+    horizontal_flip: true
+    vertical_flip: true
+    rotation: true  # 90, 180, 270 degree rotations
+    
+# Preprocessing
+preprocessing:
+  input_mode: "LR"  # Direct low-resolution input
+  color_space: "RGB"
+  normalize: false  # SwinIR typically works with [0, 1] range
+
+# Inference settings
+inference:
+  tile_size: 128  # Tile size for tiled inference (large images)
+  tile_overlap: 32  # Overlap between tiles

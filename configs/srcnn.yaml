@@ -1,0 +1,43 @@
+# SRCNN Model Configuration
+# Paper: "Image Super-Resolution Using Deep Convolutional Networks"
+
+# Inherit base configuration
+base: "base_config.yaml"
+
+# Model-specific settings
+model:
+  name: "SRCNN"
+  scale_factor: 2  # Upscaling factor (2, 4, or 8)
+  
+  # SRCNN architecture parameters
+  architecture:
+    num_channels: 3  # RGB images
+    f1: 9  # First layer filter size
+    f2: 1  # Second layer filter size
+    f3: 5  # Third layer filter size
+    n1: 64  # Number of filters in first layer
+    n2: 32  # Number of filters in second layer
+
+# Loss function
+loss:
+  type: "MSE"  # Mean Squared Error (L2 loss)
+  
+# Training settings (override base)
+training:
+  epochs: 100
+  lr: 1.0e-4
+  lr_scheduler: "StepLR"
+  lr_decay_steps: [50]
+  lr_decay_gamma: 0.1
+  batch_size: 16
+  
+# Data settings (override base)
+data:
+  hr_size: 96  # Smaller patches for SRCNN (faster training)
+  batch_size: 16
+  
+# Preprocessing
+preprocessing:
+  # SRCNN uses bicubic upsampling before the network
+  input_mode: "bicubic_upsampled"
+  color_space: "RGB"
