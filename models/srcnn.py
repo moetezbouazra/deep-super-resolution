@@ -12,6 +12,7 @@ The model operates on bicubic-upsampled LR images.
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class SRCNN(nn.Module):
@@ -74,37 +75,51 @@ class SRCNN(nn.Module):
         """
         Initialize network weights.
         
-        TODO: Implement proper weight initialization
-        - Use He initialization for layers with ReLU
-        - Consider using orthogonal initialization for better gradient flow
+        Uses appropriate initialization for SRCNN architecture.
         """
-        # TODO: Implement weight initialization
-        pass
+        for m in self.modules():
+            if isinstance(m, nn.Conv2d):
+                nn.init.normal_(m.weight, mean=0.0, std=0.001)
+                if m.bias is not None:
+                    nn.init.constant_(m.bias, 0)
+        
+        # Initialize first layer with slightly larger std for feature extraction
+        nn.init.normal_(self.conv1.weight, mean=0.0, std=0.01)
+        nn.init.normal_(self.conv2.weight, mean=0.0, std=0.01)
+        # Last layer should produce residual, initialized small but not too small
+        nn.init.normal_(self.conv3.weight, mean=0.0, std=0.001)
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
         Forward pass of SRCNN.
         
-        Note: Input should be bicubic-upsampled LR image to target size.
+        Automatically upsamples input to target size using bicubic interpolation,
+        then applies the 3-layer CNN with residual connection.
         
         Args:
-            x (torch.Tensor): Input tensor of shape (B, C, H, W)
-                             where H and W are already upsampled
+            x (torch.Tensor): Input LR tensor of shape (B, C, H, W)
         
         Returns:
-            torch.Tensor: Super-resolved image of shape (B, C, H, W)
+            torch.Tensor: Super-resolved image of shape (B, C, H*scale, W*scale)
         """
-        # TODO: Implement forward pass
-        # 1. Pass through conv1 + relu1
-        # 2. Pass through conv2 + relu2
-        # 3. Pass through conv3
-        # 4. Optionally add skip connection from input
+        # Bicubic upsampling to target size (this will be our base)
+        if self.scale_factor > 1:
+            bicubic = F.interpolate(
+                x, 
+                scale_factor=self.scale_factor, 
+                mode='bicubic', 
+                align_corners=False
+            )
+        else:
+            bicubic = x
         
-        out = self.relu1(self.conv1(x))
+        # Three-layer CNN to predict residual
+        out = self.relu1(self.conv1(bicubic))
         out = self.relu2(self.conv2(out))
-        out = self.conv3(out)
+        residual = self.conv3(out)
         
-        return out
+        # Add residual to bicubic base (key for non-black output!)
+        return bicubic + residual
 
 
 def build_srcnn(config: dict) -> SRCNN:

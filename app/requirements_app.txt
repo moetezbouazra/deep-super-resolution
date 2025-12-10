@@ -1,0 +1,22 @@
+# Web Application Dependencies for Super-Resolution Demo
+# Install with: pip install -r requirements_app.txt
+
+# Core framework
+gradio>=4.0.0
+
+# Image processing
+pillow>=10.0.0
+opencv-python-headless>=4.8.0
+imageio>=2.31.0
+
+# Metrics and visualization
+scikit-image>=0.21.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# PDF export
+reportlab>=4.0.0
+fpdf2>=2.7.0
+
+# Progress and utilities
+tqdm>=4.66.0

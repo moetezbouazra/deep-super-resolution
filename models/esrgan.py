@@ -69,19 +69,16 @@ class RRDB(nn.Module):
     def __init__(self, num_features: int = 64, num_grow_channels: int = 32):
         super(RRDB, self).__init__()
         
-        self.dense_block1 = DenseBlock(num_features, num_grow_channels)
-        self.dense_block2 = DenseBlock(num_features, num_grow_channels)
-        self.dense_block3 = DenseBlock(num_features, num_grow_channels)
+        # Use rdb1, rdb2, rdb3 naming to match pretrained checkpoints
+        self.rdb1 = DenseBlock(num_features, num_grow_channels)
+        self.rdb2 = DenseBlock(num_features, num_grow_channels)
+        self.rdb3 = DenseBlock(num_features, num_grow_channels)
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward pass with nested residual connections."""
-        # TODO: Implement RRDB forward pass
-        # - Pass through 3 dense blocks
-        # - Add residual connection with scaling (0.2)
-        
-        out = self.dense_block1(x)
-        out = self.dense_block2(out)
-        out = self.dense_block3(out)
+        out = self.rdb1(x)
+        out = self.rdb2(out)
+        out = self.rdb3(out)
         
         return out * 0.2 + x  # Residual scaling
 
@@ -113,38 +110,41 @@ class RRDBNet(nn.Module):
         # First convolution
         self.conv_first = nn.Conv2d(num_channels, num_features, 3, 1, 1)
         
-        # RRDB blocks
-        self.rrdb_blocks = nn.ModuleList([
+        # RRDB blocks - use 'body' naming to match pretrained checkpoints
+        self.body = nn.ModuleList([
             RRDB(num_features, num_grow_channels) for _ in range(num_blocks)
         ])
         
         # Middle convolution
         self.conv_body = nn.Conv2d(num_features, num_features, 3, 1, 1)
         
-        # Upsampling layers
-        # TODO: Implement upsampling based on scale_factor
-        # - Use sub-pixel convolution (PixelShuffle)
-        # - For scale 4: two 2x upsample layers
-        # - For scale 8: three 2x upsample layers
+        # Upsampling layers  - note: checkpoint uses interpolation instead of pixel shuffle
+        # scale 2: one 2x upsample
+        # scale 4: two 2x upsamples  
+        # scale 8: three 2x upsamples
         
-        self.upsampling = nn.Sequential()
-        if scale_factor == 2 or scale_factor == 4 or scale_factor == 8:
-            for _ in range(scale_factor // 2):
-                self.upsampling.add_module(
-                    f'upsample_{_}',
-                    nn.Sequential(
-                        nn.Conv2d(num_features, num_features * 4, 3, 1, 1),
-                        nn.PixelShuffle(2),
-                        nn.LeakyReLU(negative_slope=0.2, inplace=True)
-                    )
-                )
+        num_upsample = 0
+        if scale_factor == 2:
+            num_upsample = 1
+        elif scale_factor == 4:
+            num_upsample = 2
+        elif scale_factor == 8:
+            num_upsample = 3
         
-        # Final convolution
-        self.conv_last = nn.Sequential(
-            nn.Conv2d(num_features, num_features, 3, 1, 1),
-            nn.LeakyReLU(negative_slope=0.2, inplace=True),
-            nn.Conv2d(num_features, num_channels, 3, 1, 1)
-        )
+        # Use conv_up1, conv_up2, etc. to match checkpoint (64->64 not 64->256)
+        if num_upsample >= 1:
+            self.conv_up1 = nn.Conv2d(num_features, num_features, 3, 1, 1)
+        if num_upsample >= 2:
+            self.conv_up2 = nn.Conv2d(num_features, num_features, 3, 1, 1)
+        if num_upsample >= 3:
+            self.conv_up3 = nn.Conv2d(num_features, num_features, 3, 1, 1)
+        
+        self.num_upsample = num_upsample
+        self.lrelu = nn.LeakyReLU(negative_slope=0.2, inplace=True)
+        
+        # Final convolution - match checkpoint naming
+        self.conv_hr = nn.Conv2d(num_features, num_features, 3, 1, 1)
+        self.conv_last = nn.Conv2d(num_features, num_channels, 3, 1, 1)
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """
@@ -156,24 +156,28 @@ class RRDBNet(nn.Module):
         Returns:
             torch.Tensor: High-resolution output (B, C, H*scale, W*scale)
         """
-        # TODO: Implement forward pass
-        # 1. First convolution
-        # 2. Pass through RRDB blocks
-        # 3. Middle convolution + residual
-        # 4. Upsampling
-        # 5. Final convolution
-        
         feat = self.conv_first(x)
         body_feat = feat
         
-        for block in self.rrdb_blocks:
+        for block in self.body:
             body_feat = block(body_feat)
         
         body_feat = self.conv_body(body_feat)
         feat = feat + body_feat
         
-        feat = self.upsampling(feat)
-        out = self.conv_last(feat)
+        # Upsampling with nearest neighbor interpolation (matching checkpoint approach)
+        if self.num_upsample >= 1:
+            feat = F.interpolate(feat, scale_factor=2, mode='nearest')
+            feat = self.lrelu(self.conv_up1(feat))
+        if self.num_upsample >= 2:
+            feat = F.interpolate(feat, scale_factor=2, mode='nearest')
+            feat = self.lrelu(self.conv_up2(feat))
+        if self.num_upsample >= 3:
+            feat = F.interpolate(feat, scale_factor=2, mode='nearest')
+            feat = self.lrelu(self.conv_up3(feat))
+        
+        # Final output
+        out = self.conv_last(self.lrelu(self.conv_hr(feat)))
         
         return out
 
